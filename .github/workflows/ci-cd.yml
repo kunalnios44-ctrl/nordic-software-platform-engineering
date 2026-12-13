@@ -20,10 +20,16 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
+      - name: Download source (SHA-256 compatible)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl --fail --location \
+            --header "Authorization: Bearer ${GITHUB_TOKEN}" \
+            "https://github.com/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            --output source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1
+          rm source.tar.gz
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -37,7 +43,7 @@ jobs:
       - name: Check Go formatting
         shell: bash
         run: |
-          files="$(gofmt -l $(git ls-files '*.go'))"
+          files="$(find . -type f -name '*.go' -not -path './.git/*' -print0 | xargs -0 -r gofmt -l)"
           if [[ -n "$files" ]]; then
             echo "The following Go files need gofmt:"
             echo "$files"
