@@ -13,7 +13,7 @@ jobs:
       - name: Download Repository (SHA-256 Compatible)
         run: |
           curl -fL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            "https://github.com{{ github.repository }}/tarball/${{ github.sha }}" \
+            "https://github.com/${{ github.repository }}/tarball/${{ github.sha }}" \
             -o repo.tar.gz
           tar -xzf repo.tar.gz --strip-components=1
           rm repo.tar.gz
@@ -34,4 +34,3 @@ jobs:
           else
             echo "Structure verified! Ready for Go files."
           fi
-          
