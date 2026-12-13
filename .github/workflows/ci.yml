@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -29,4 +31,3 @@ jobs:
           else
             echo "Structure verified! Ready for Go files."
           fi
-          
