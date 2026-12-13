@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-validation:
+    name: Repository validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate required project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s README.md
+          test -s LICENSE
+          test -s docs/adr/0001-project-scope-and-engineering-principles.md
+
+      - name: Validate ADR structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          adr="docs/adr/0001-project-scope-and-engineering-principles.md"
+          for heading in "## Context" "## Decision" "## Engineering principles" "## Delivery and verification" "## Consequences" "## Follow-up"; do
+            grep -Fqx "$heading" "$adr"
+          done
+          grep -Fq -- "- **Status:** Accepted" "$adr"
+
+      - name: Check tracked files are not empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            if [[ -f "$file" && ! -s "$file" ]]; then
+              echo "::error file=$file::Tracked file is empty"
+              exit 1
+            fi
+          done < <(git ls-files)
+
+  go-quality:
+    name: Go quality
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('go.mod') != '' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          files="$(gofmt -l $(git ls-files '*.go'))"
+          if [[ -n "$files" ]]; then
+            printf '%s\n' "$files"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race ./...
+
+      - name: Build
+        run: go build ./...
+
+  python-quality:
+    name: Python quality
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('pyproject.toml') != '' }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate project metadata and compile sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib
+          import tomllib
+
+          with pathlib.Path("pyproject.toml").open("rb") as project_file:
+              project = tomllib.load(project_file)
+
+          if not isinstance(project, dict) or not project:
+              raise SystemExit("pyproject.toml must contain a TOML table")
+          PY
+          python -m compileall -q .
