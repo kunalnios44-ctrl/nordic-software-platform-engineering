@@ -72,7 +72,7 @@ func TestAuthAndRoleMiddleware(t *testing.T) {
 		{name: "missing token", token: "secret-token", roles: []string{"platform-admin"}, wantStatus: http.StatusUnauthorized},
 		{name: "invalid token", token: "secret-token", roles: []string{"platform-admin"}, header: "Bearer wrong-token", wantStatus: http.StatusUnauthorized},
 		{name: "valid token and role", token: "secret-token", roles: []string{"platform-admin"}, header: "Bearer secret-token", wantStatus: http.StatusNoContent},
-		{name: "valid token but forbidden role", token: "secret-token", roles: []string{"platform-admin"}, header: "Bearer secret-token", wantStatus: http.StatusForbidden, },
+		{name: "valid token but forbidden role", token: "secret-token", roles: []string{"platform-admin"}, header: "Bearer secret-token", wantStatus: http.StatusForbidden},
 	}
 
 	for _, tt := range tests {
