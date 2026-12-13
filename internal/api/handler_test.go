@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -118,7 +119,7 @@ func TestEvaluatePolicyIncludesRequestID(t *testing.T) {
 		"/v1/policies/evaluate",
 		strings.NewReader(`{"actor":"service-a","action":"read","resource":"reports"}`),
 	)
-	request = request.WithContext(contextWithRequestID(request, "request-123"))
+	request = request.WithContext(context.WithValue(request.Context(), contextKey("request_id"), "request-123"))
 
 	handler.EvaluatePolicy(recorder, request)
 
