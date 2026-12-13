@@ -2,7 +2,7 @@ name: Python Quality Checks
 
 on:
   push:
-    branches: ["main"]
+    branches: ["**"]
     paths:
       - "python/**"
       - "tests/**"
