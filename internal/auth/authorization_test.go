@@ -11,10 +11,10 @@ func TestAuthorizeRole(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name        string
-		principal   Principal
-		allowed     []string
-		wantErr     error
+		name      string
+		principal Principal
+		allowed   []string
+		wantErr   error
 	}{
 		{
 			name:      "matching role is case insensitive",
