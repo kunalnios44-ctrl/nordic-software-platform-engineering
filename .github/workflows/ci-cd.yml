@@ -1,0 +1,116 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-package:
+    name: Verify and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify Go modules
+        run: go mod verify
+
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          files="$(gofmt -l $(git ls-files '*.go'))"
+          if [[ -n "$files" ]]; then
+            echo "The following Go files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run unit and race tests
+        run: go test -race ./...
+
+      - name: Build Go packages
+        run: go build ./...
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infrastructure/terraform
+
+      - name: Validate development Terraform
+        working-directory: infrastructure/terraform/environments/development
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Validate production Terraform
+        working-directory: infrastructure/terraform/environments/production
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Build container image
+        run: docker build --tag nordic-platform-api:${{ github.sha }} .
+
+      - name: Smoke test container health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          container_name="nordic-platform-api-smoke"
+          cleanup() {
+            docker rm --force "$container_name" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --rm \
+            --name "$container_name" \
+            --publish 127.0.0.1:18080:8080 \
+            nordic-platform-api:${{ github.sha }}
+
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:18080/healthz; then
+              echo
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "Container health endpoint did not become ready."
+          docker logs "$container_name"
+          exit 1
+
+      - name: Export verified container image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save nordic-platform-api:${{ github.sha }} --output platform-api-image.tar
+
+      - name: Upload delivery artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-api-image-${{ github.sha }}
+          path: platform-api-image.tar
+          if-no-files-found: error
+          retention-days: 14
