@@ -1,0 +1,19 @@
+# Binaries and build artifacts
+/bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Coverage and temporary files
+coverage.out
+coverage.html
+.DS_Store
+
+# Local environment files
+.env
+.env.*
+!.env.example
