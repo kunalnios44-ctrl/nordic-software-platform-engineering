@@ -20,7 +20,7 @@ type TokenAuthenticator struct {
 func NewTokenAuthenticator(expectedToken string, defaultActor Principal) *TokenAuthenticator {
 	return &TokenAuthenticator{
 		expectedToken: strings.TrimSpace(expectedToken),
-		defaultActor:  defaultActor,
+		defaultActor:  clonePrincipal(defaultActor),
 	}
 }
 
@@ -43,5 +43,11 @@ func (a *TokenAuthenticator) AuthenticateBearer(authHeader string) (Principal, e
 		return Principal{}, errors.ErrUnauthorized
 	}
 
-	return a.defaultActor, nil
+	return clonePrincipal(a.defaultActor), nil
+}
+
+func clonePrincipal(p Principal) Principal {
+	cloned := p
+	cloned.Roles = append([]string(nil), p.Roles...)
+	return cloned
 }
