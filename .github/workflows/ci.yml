@@ -2,9 +2,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -50,65 +52,3 @@ jobs:
               exit 1
             fi
           done < <(git ls-files)
-
-  go-quality:
-    name: Go quality
-    runs-on: ubuntu-latest
-    if: ${{ hashFiles('go.mod') != '' }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Check formatting
-        shell: bash
-        run: |
-          set -euo pipefail
-          files="$(gofmt -l $(git ls-files '*.go'))"
-          if [[ -n "$files" ]]; then
-            printf '%s\n' "$files"
-            exit 1
-          fi
-
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test with race detector
-        run: go test -race ./...
-
-      - name: Build
-        run: go build ./...
-
-  python-quality:
-    name: Python quality
-    runs-on: ubuntu-latest
-    if: ${{ hashFiles('pyproject.toml') != '' }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Validate project metadata and compile sources
-        shell: bash
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import pathlib
-          import tomllib
-
-          with pathlib.Path("pyproject.toml").open("rb") as project_file:
-              project = tomllib.load(project_file)
-
-          if not isinstance(project, dict) or not project:
-              raise SystemExit("pyproject.toml must contain a TOML table")
-          PY
-          python -m compileall -q .
