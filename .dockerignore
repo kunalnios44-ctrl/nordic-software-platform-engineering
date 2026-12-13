@@ -1,0 +1,11 @@
+.git
+.github
+.gitignore
+**/*_test.go
+Dockerfile
+.dockerignore
+compose.yaml
+README.md
+docs
+*.log
+coverage.out
