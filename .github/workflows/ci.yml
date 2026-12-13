@@ -19,9 +19,10 @@ jobs:
           rm repo.tar.gz
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.22'
+          go-version-file: go.mod
+          cache: false
 
       - name: Verify Go Module
         run: go mod verify
