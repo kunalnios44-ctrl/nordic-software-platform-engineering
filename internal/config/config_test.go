@@ -6,6 +6,15 @@ import (
 	"time"
 )
 
+func setValidTestEnvironment(t *testing.T) {
+	t.Helper()
+	t.Setenv("SERVICE_NAME", "")
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("HTTP_ADDR", ":8080")
+	t.Setenv("LOG_LEVEL", "info")
+	t.Setenv("PLATFORM_AUTH_TOKEN", "")
+}
+
 func TestLoadRejectsMalformedDurationEnvironmentValues(t *testing.T) {
 	durationVariables := []string{
 		"HTTP_READ_TIMEOUT",
@@ -16,11 +25,7 @@ func TestLoadRejectsMalformedDurationEnvironmentValues(t *testing.T) {
 
 	for _, variable := range durationVariables {
 		t.Run(variable, func(t *testing.T) {
-			t.Setenv("SERVICE_NAME", "")
-			t.Setenv("APP_ENV", "")
-			t.Setenv("HTTP_ADDR", "")
-			t.Setenv("LOG_LEVEL", "")
-			t.Setenv("PLATFORM_AUTH_TOKEN", "")
+			setValidTestEnvironment(t)
 			for _, key := range durationVariables {
 				t.Setenv(key, "")
 			}
@@ -38,6 +43,7 @@ func TestLoadRejectsMalformedDurationEnvironmentValues(t *testing.T) {
 }
 
 func TestLoadUsesDefaultDurationsWhenUnset(t *testing.T) {
+	setValidTestEnvironment(t)
 	for _, key := range []string{
 		"HTTP_READ_TIMEOUT",
 		"HTTP_WRITE_TIMEOUT",
@@ -73,6 +79,7 @@ func TestLoadUsesDefaultDurationsWhenUnset(t *testing.T) {
 }
 
 func TestLoadParsesConfiguredDurations(t *testing.T) {
+	setValidTestEnvironment(t)
 	values := map[string]string{
 		"HTTP_READ_TIMEOUT":      "2s",
 		"HTTP_WRITE_TIMEOUT":     "3s",
