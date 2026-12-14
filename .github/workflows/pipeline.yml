@@ -17,7 +17,8 @@ env:
 
 concurrency:
   group: nordic-platform-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep queued verification runs instead of cancelling an active run on every push.
+  cancel-in-progress: false
 
 # Download source through the GitHub REST archive endpoint; Git checkout
 # cannot fetch this repository's 64-character Git object IDs.
@@ -25,6 +26,7 @@ jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       GIT_DEFAULT_HASH: sha256
     steps:
@@ -68,6 +70,7 @@ jobs:
   security-and-adr:
     name: Security & ADR Integrity
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out source
         uses: actions/checkout@v7
