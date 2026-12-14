@@ -1,6 +1,6 @@
 # ADR-0005: Architecture Style
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Decision owners:** Project maintainers
 - **Related:** ADR-0001 — Project Scope and Engineering Principles
@@ -10,7 +10,7 @@
 
 The repository currently contains one Go module and an initial set of packages under `internal/` and `pkg/`. The inspected implementation includes HTTP handlers and middleware, authentication and role authorization, policy evaluation, configuration loading, audit logging, security helpers, structured logging, and version metadata.
 
-The current code does not yet establish a complete executable service topology. In particular, this decision must not imply that command entry points, Python services, deployment infrastructure, or production runtime integrations already exist.
+The repository now includes two executable Go commands: `cmd/platform-api` and `cmd/security-worker`. The API command wires configuration, logging, audit recording, policy evaluation, bearer authentication, HTTP routes, server timeouts, and graceful shutdown. The security worker periodically invokes OPA policy validation and Trivy image scanning; those external tools and a configured image are runtime prerequisites. These entry points are implemented in source, but their existence does not establish production deployment, high availability, or operational validation in a live environment. No Python service is present.
 
 The project needs boundaries that let software and platform capabilities grow without creating artificial services, circular dependencies, or directories that imply unfinished work is complete.
 
@@ -22,10 +22,11 @@ The architecture will follow these boundaries:
 
 ### 1. Application entry points
 
-- Future executable programs belong under `cmd/<program-name>/`.
-- Each command is responsible for process startup, configuration loading, dependency construction, lifecycle management, and graceful shutdown.
-- Business and policy behavior must remain outside command packages.
-- A command directory is added only with a working entry point and the tests or verification appropriate to its behavior.
+- Executable programs belong under `cmd/<program-name>/`; the current commands are `cmd/platform-api` and `cmd/security-worker`.
+- Each command owns process startup, configuration loading, dependency construction, lifecycle management, and shutdown handling.
+- The API command currently configures bounded HTTP timeouts and signal-driven graceful shutdown. The worker uses a signal-aware context and a configured scan interval.
+- Business and policy behavior remain outside command packages.
+- New command directories require a working entry point and appropriate tests or verification.
 
 ### 2. Internal application packages
 
@@ -95,6 +96,12 @@ The following rules govern future changes:
 - A modular monolith does not provide independent deployment or scaling for each module.
 - Package boundaries require discipline as the codebase grows.
 - Extracting a module into a separate service later will require an explicit interface and operational design.
+
+## Implementation status
+
+- **Implemented:** single Go module; `internal/` application packages; `pkg/` shared utilities; `cmd/platform-api`; `cmd/security-worker`; HTTP router and middleware; Go unit tests; CI verification and container/Terraform validation in `.github/workflows/pipeline.yml`.
+- **Not established:** independently deployable microservices, a Python service, production deployment, live operational monitoring, or high-availability behavior.
+- **Runtime boundary:** the security worker requires OPA, Trivy, a policy directory containing `.rego` files, and `CONTAINER_IMAGE`; the source entry point alone does not prove those external prerequisites are available in a deployed environment.
 
 ## Verification criteria
 
