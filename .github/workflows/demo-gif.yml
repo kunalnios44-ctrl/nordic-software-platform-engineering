@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes ffmpeg ttyd
-          go install github.com/charmbracelet/vhs@v0.10.0
+          GOTOOLCHAIN=auto go install github.com/charmbracelet/vhs@v0.10.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Record terminal demo
