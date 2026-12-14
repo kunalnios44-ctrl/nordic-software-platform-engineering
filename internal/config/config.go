@@ -21,16 +21,33 @@ type Config struct {
 }
 
 func Load(defaultServiceName string) (Config, error) {
+	readTimeout, err := getDurationEnv("HTTP_READ_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+	writeTimeout, err := getDurationEnv("HTTP_WRITE_TIMEOUT", 15*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+	shutdownTimeout, err := getDurationEnv("SHUTDOWN_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+	scanInterval, err := getDurationEnv("SECURITY_SCAN_INTERVAL", 30*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
 		ServiceName:     getEnv("SERVICE_NAME", defaultServiceName),
 		Environment:     strings.ToLower(getEnv("APP_ENV", "development")),
 		HTTPAddr:        getEnv("HTTP_ADDR", ":8080"),
 		LogLevel:        getEnv("LOG_LEVEL", "info"),
-		ReadTimeout:     getDurationEnv("HTTP_READ_TIMEOUT", 10*time.Second),
-		WriteTimeout:    getDurationEnv("HTTP_WRITE_TIMEOUT", 15*time.Second),
-		ShutdownTimeout: getDurationEnv("SHUTDOWN_TIMEOUT", 10*time.Second),
+		ReadTimeout:     readTimeout,
+		WriteTimeout:    writeTimeout,
+		ShutdownTimeout: shutdownTimeout,
 		AuthToken:       strings.TrimSpace(os.Getenv("PLATFORM_AUTH_TOKEN")),
-		ScanInterval:    getDurationEnv("SECURITY_SCAN_INTERVAL", 30*time.Second),
+		ScanInterval:    scanInterval,
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -91,14 +108,15 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
-func getDurationEnv(key string, fallback time.Duration) time.Duration {
+func getDurationEnv(key string, fallback time.Duration) (time.Duration, error) {
 	v := strings.TrimSpace(os.Getenv(key))
 	if v == "" {
-		return fallback
+		return fallback, nil
 	}
+
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		return fallback
+		return 0, fmt.Errorf("invalid %s value %q: %w", key, v, err)
 	}
-	return d
+	return d, nil
 }
