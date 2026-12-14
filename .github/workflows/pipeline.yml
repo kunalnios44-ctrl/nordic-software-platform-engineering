@@ -50,6 +50,9 @@ jobs:
             fi
           fi
 
+      - name: Check infrastructure script syntax
+        run: sh -n infrastructure/scripts/validate.sh
+
       - name: Verify Go modules
         run: go mod verify
 
@@ -113,3 +116,9 @@ jobs:
 
       - name: Build application container
         run: docker build --pull --tag nordic-platform-api:${{ github.sha }} .
+
+      - name: Build Terraform validation container
+        run: docker build --pull --file infrastructure/docker/Dockerfile --tag nordic-platform-terraform-validation:${{ github.sha }} .
+
+      - name: Validate Terraform modules and environments
+        run: docker run --rm nordic-platform-terraform-validation:${{ github.sha }}
