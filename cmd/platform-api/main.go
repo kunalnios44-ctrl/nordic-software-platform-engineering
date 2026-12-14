@@ -46,18 +46,9 @@ func main() {
 		},
 	)
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", handler.Health)
-	mux.Handle(
-		"POST /v1/policies/evaluate",
-		api.AuthAndRoleMiddleware(authenticator, adminRole)(
-			http.HandlerFunc(handler.EvaluatePolicy),
-		),
-	)
-
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.RequestIDMiddleware(mux),
+		Handler:           api.NewRouter(handler, authenticator, adminRole),
 		ReadHeaderTimeout: cfg.ReadTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
