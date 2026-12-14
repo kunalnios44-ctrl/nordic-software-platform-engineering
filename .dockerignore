@@ -1,11 +1,21 @@
+# Version control and CI metadata
 .git
 .github
+.gitattributes
 .gitignore
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Files not needed by the API image build
 **/*_test.go
 Dockerfile
 .dockerignore
 compose.yaml
 README.md
-docs
+docs/
 *.log
 coverage.out
+coverage.html
