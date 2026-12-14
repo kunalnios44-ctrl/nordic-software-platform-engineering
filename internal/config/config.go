@@ -116,7 +116,7 @@ func getDurationEnv(key string, fallback time.Duration) (time.Duration, error) {
 
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		return 0, fmt.Errorf("invalid %s value %q: %w", key, v, err)
+		return 0, fmt.Errorf("invalid %s duration: %w", key, err)
 	}
 	return d, nil
 }

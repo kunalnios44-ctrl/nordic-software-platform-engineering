@@ -30,25 +30,22 @@ func main() {
 	}
 
 	logger := logging.New(cfg.ServiceName, cfg.LogLevel, os.Stdout)
-	slogLogger := logger
-
-	auditLogger := audit.NewLogger(slogLogger)
-	// No policy rules are configured yet. The evaluator therefore denies
-	// every policy request until real rules are supplied by a future loader.
+	auditLogger := audit.NewLogger(logger)
+	// No policy rules are configured yet; the evaluator therefore denies
+	// every policy request until a real loader is introduced.
 	evaluator := policy.NewEvaluator(nil, auditLogger)
-	handler := api.NewHandler(evaluator)
 
+	readiness := api.NewReadiness()
+	handler := api.NewHandler(evaluator, readiness)
 	authenticator := auth.NewTokenAuthenticator(
 		cfg.AuthToken,
-		auth.Principal{
-			ID:    serviceName,
-			Roles: []string{adminRole},
-		},
+		auth.Principal{ID: serviceName, Roles: []string{adminRole}},
 	)
+	router := api.NewRouter(handler, authenticator, adminRole)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           api.NewRouter(handler, authenticator, adminRole),
+		Handler:           router,
 		ReadHeaderTimeout: cfg.ReadTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
@@ -59,6 +56,7 @@ func main() {
 	defer stop()
 
 	serverErrors := make(chan error, 1)
+	readiness.SetReady()
 	go func() {
 		logger.Info("starting HTTP server", "address", cfg.HTTPAddr, "environment", cfg.Environment)
 		serverErrors <- server.ListenAndServe()
@@ -67,15 +65,16 @@ func main() {
 	select {
 	case err := <-serverErrors:
 		if !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("HTTP server failed: %v", err)
+			logger.Error("HTTP server failed", "error", err)
 		}
 	case <-ctx.Done():
 		logger.Info("shutdown signal received")
 	}
 
+	// Stop advertising this instance before draining in-flight requests.
+	readiness.SetNotReady()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
-
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)
 		if closeErr := server.Close(); closeErr != nil {
