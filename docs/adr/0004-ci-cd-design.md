@@ -11,7 +11,7 @@ The repository is an early-stage Go application and platform-engineering work sa
 
 The pipeline runs for pushes and pull requests targeting `main`, and supports manual dispatch. Its `verify` job checks Go formatting, shell-script syntax, module integrity (`go mod verify`), `go vet ./...`, race-enabled tests (`go test -race ./...`), and `go build ./...`. A separate `security-and-adr` job verifies module checksums and sequential ADR numbering plus required sections. The `container-build` job builds the application Docker image and a Terraform validation image, then runs Terraform validation in that container.
 
-The current pipeline does not perform a dedicated dependency vulnerability scan, deploy an application, or publish a release. There is no separate CD workflow in the inspected workflow directory. The README also states that the repository does not yet contain a runnable service entry point or production deployment.
+The current pipeline does not perform a dedicated dependency vulnerability scan, deploy an application, or publish a release. There is no separate CD workflow in the inspected workflow directory. The repository now contains runnable command entry points in source; a production deployment is not implemented or claimed.
 
 The CI/CD design must therefore improve verification incrementally without claiming that deployment or production delivery already exists.
 
@@ -98,7 +98,7 @@ The active workflow uses `actions/checkout` and `actions/setup-go`; its action-v
 
 ### Trade-offs
 
-- The current CI baseline is intentionally limited and does not establish security, formatting, race-safety, or deployment readiness.
+- The active CI baseline verifies formatting, race-enabled tests, static analysis, builds, ADR structure, and container/Terraform validation. It does not establish comprehensive security assurance or deployment readiness.
 - Additional checks increase workflow time and maintenance requirements.
 - Deployment automation will remain unavailable until the application and operational prerequisites exist.
 
