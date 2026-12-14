@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.invalid/nordic-platform/policy-rule.schema.json",
+  "title": "Policy rule",
+  "description": "Validation contract matching the current internal/policy.Rule model.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "action", "resource", "effect"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "subject": { "type": "string", "maxLength": 128 },
+    "action": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "resource": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "effect": { "type": "string", "enum": ["allow", "deny"] }
+  }
+}
