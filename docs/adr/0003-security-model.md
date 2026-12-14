@@ -9,7 +9,7 @@
 
 The repository currently contains an initial Go security foundation. The reviewed implementation includes bearer-token authentication, role checks, HTTP middleware, policy evaluation, identifier validation, secret-redaction helpers, configuration validation, and structured audit-event logging.
 
-These components are library-level implementation, not proof of a fully secured running service. The repository does not yet have a verified executable service entry point or complete route wiring. This ADR therefore distinguishes implemented behavior from security controls that remain future work.
+Executable commands now exist at `cmd/platform-api` and `cmd/security-worker`. The API command loads configuration, constructs the logger/audit logger/policy evaluator/handler/authenticator, registers the router, configures HTTP timeouts, and handles signal-driven graceful shutdown. `internal/api/routes.go` exposes `/healthz` and protects `POST /v1/policies/evaluate` with bearer authentication and the configured `platform-admin` role. These facts establish application wiring in source; they do not by themselves prove production security or deployment readiness.
 
 Security decisions must be grounded in the current code and must fail safely where identity or policy cannot be established.
 
@@ -32,7 +32,7 @@ Adopt a layered, deny-by-default security model for the application. Security re
 - This is a single configured shared-token mechanism, not per-user credential management.
 - The implementation does not validate JWTs, OAuth2, or OIDC identities and claims.
 - Token expiry, rotation, revocation, and multiple independently managed credentials are not implemented.
-- No verified server entry point currently demonstrates that every protected route uses this authenticator.
+- The current router has one protected policy-evaluation route and one public health route. Future routes must be explicitly classified and tested; this small route set is not evidence of universal protection for routes that do not yet exist.
 
 ### 2. Authorization
 
@@ -46,7 +46,7 @@ Adopt a layered, deny-by-default security model for the application. Security re
 **Current limitations**
 
 - Role authorization is coarse-grained; a resource-ownership or attribute-based authorization model is not implemented.
-- The middleware's route coverage cannot be established until application routes are wired in a runnable server.
+- The current route wiring is present in `internal/api/routes.go`; route coverage must be re-reviewed whenever routes are added.
 - The policy evaluation handler currently reads the policy actor from its request payload. It does not derive or enforce that actor from the authenticated principal in request context. This identity-binding gap must be resolved before treating the endpoint as safe for a real deployment.
 
 ### 3. Policy enforcement
@@ -140,16 +140,16 @@ Adopt a layered, deny-by-default security model for the application. Security re
 
 ## Verification requirements
 
-Before claiming a secured runnable service, implementation and verification must demonstrate at least:
+Before claiming a production-secured service, implementation and verification must demonstrate at least:
 
-1. Every protected route requires authentication.
+1. Every protected route requires authentication; the current policy-evaluation route is wrapped by authentication and role middleware, while `/healthz` is intentionally public.
 2. Authenticated identity is bound to the actor used for authorization and policy evaluation; request payloads cannot impersonate another actor.
 3. Role checks are applied to the intended routes and reject unauthorized roles.
 4. Policy evaluation denies unmatched requests and has tested rule-order semantics.
 5. Invalid credentials, malformed requests, and invalid security configuration fail closed.
 6. Secrets are not exposed through responses, logs, or audit events.
 7. HTTP server configuration provides bounded timeouts and a documented secure transport boundary.
-8. Security behavior is covered by unit and HTTP integration tests.
+8. Security behavior is covered by unit and HTTP integration tests, including the actual router wiring.
 
 Passing existing unit tests or CI jobs proves only the checks that actually execute. It does not establish that the listed future requirements are implemented or that the service is production-ready.
 
