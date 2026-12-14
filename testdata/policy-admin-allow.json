@@ -1,0 +1,9 @@
+{
+  "actor": {
+    "id": "service-account-platform-admin",
+    "roles": ["platform-admin"]
+  },
+  "action": "policy:evaluate",
+  "resource": "platform:policies",
+  "expected_allowed": true
+}
