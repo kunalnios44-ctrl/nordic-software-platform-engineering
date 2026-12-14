@@ -1,0 +1,9 @@
+{
+  "actor": {
+    "id": "user-123",
+    "roles": ["platform-viewer"]
+  },
+  "action": "policy:evaluate",
+  "resource": "platform:policies",
+  "expected_allowed": false
+}
