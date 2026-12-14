@@ -1,5 +1,7 @@
-# Binaries and build artifacts
+# Go binaries and build artifacts
 /bin/
+/build/
+/dist/
 *.exe
 *.exe~
 *.dll
@@ -8,12 +10,32 @@
 *.test
 *.out
 
-# Coverage and temporary files
+# Test and coverage outputs
 coverage.out
 coverage.html
-.DS_Store
+*.coverprofile
+junit.xml
 
-# Local environment files
+# Local environment and secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python tooling caches and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
