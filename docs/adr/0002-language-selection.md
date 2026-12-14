@@ -9,7 +9,7 @@
 
 The repository is an early-stage software and platform engineering portfolio. Its current implementation is a single Go module declared in `go.mod` with the module path `github.com/kunalnios44-ctrl/nordic-software-platform-engineering` and language version `go 1.23`.
 
-The existing source tree contains Go packages for HTTP handlers and middleware, authentication and authorization, configuration, policy evaluation, audit logging, security helpers, shared errors, structured logging, and version metadata. No Python project manifest (`pyproject.toml`) or Python source implementation is currently present.
+The existing source tree contains Go packages for HTTP handlers and middleware, authentication and authorization, configuration, policy evaluation, audit logging, security helpers, shared errors, structured logging, and version metadata. The module declares `go 1.23` in `go.mod`. Executable Go commands currently exist at `cmd/platform-api` and `cmd/security-worker`. No Python project manifest (`pyproject.toml`) or Python source implementation is currently present.
 
 The project roadmap includes both software engineering and platform engineering. Language choices must support maintainable services, clear interfaces, testability, and operationally simple builds without introducing a second runtime before there is a concrete need.
 
@@ -62,9 +62,9 @@ Python adoption is deferred until such a concrete workload is approved and imple
 
 ## Implementation Status and Verification
 
-- **Implemented:** Go module and the current Go source packages.
+- **Implemented:** Go 1.23 module, current Go source packages, and the `platform-api` and `security-worker` command entry points.
 - **Not implemented:** Python project configuration, Python source code, and Python CI checks.
-- **Verification:** Go build and test checks are the relevant current language checks. Python checks become applicable only when a Python component is introduced.
+- **Verification:** `.github/workflows/pipeline.yml` configures Go from `go.mod` and runs formatting, module verification, `go vet`, race-enabled tests, and `go build ./...`. Python checks become applicable only when a Python component is introduced.
 
 The existence of this ADR is not evidence that Python has been adopted. Any future Python adoption must update the repository structure, developer setup, and CI configuration alongside the actual implementation.
 
