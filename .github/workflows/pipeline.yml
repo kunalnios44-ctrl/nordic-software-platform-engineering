@@ -1,0 +1,104 @@
+name: Nordic Software & Platform Engineering CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nordic-platform-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          files="$(gofmt -l $(git ls-files '*.go'))"
+          if [[ -n "$files" ]]; then
+            echo "Go files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+
+      - name: Verify Go modules
+        run: go mod verify
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run race-enabled tests
+        run: go test -race ./...
+
+      - name: Build Go packages
+        run: go build ./...
+
+  security-and-adr:
+    name: Security & ADR Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify dependency checksums
+        run: go mod verify
+
+      - name: Validate ADR numbering and required sections
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find docs/adr -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]-*.md' | sort)
+          if [[ ${#files[@]} -eq 0 ]]; then
+            echo "No numbered ADR files found."
+            exit 1
+          fi
+
+          expected=1
+          for file in "${files[@]}"; do
+            name="$(basename "$file")"
+            number="${name%%-*}"
+            wanted="$(printf '%04d' "$expected")"
+            if [[ "$number" != "$wanted" ]]; then
+              echo "ADR sequence error: expected $wanted, found $number ($name)"
+              exit 1
+            fi
+            grep -q '^## Context$' "$file"
+            grep -q '^## Decision$' "$file"
+            grep -q '^## Consequences$' "$file"
+            expected=$((expected + 1))
+          done
+          echo "Validated ${#files[@]} sequential ADR files."
+
+  container-build:
+    name: Container Build
+    runs-on: ubuntu-latest
+    needs: [verify, security-and-adr]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build application container
+        run: docker build --pull --tag nordic-platform-api:${{ github.sha }} .
