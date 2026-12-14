@@ -1,0 +1,74 @@
+name: Real terminal demo GIF
+
+on:
+  push:
+    branches: [demo/real-terminal-gif]
+    paths:
+      - '.github/workflows/demo-gif.yml'
+      - 'scripts/demo.tape'
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: terminal-demo-gif
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: Test and record real API session
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v7
+        with:
+          ref: demo/real-terminal-gif
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Verify source
+        run: |
+          go test -race ./...
+          go vet ./...
+          go build ./...
+
+      - name: Install VHS dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ffmpeg ttyd
+          GOTOOLCHAIN=auto go install github.com/charmbracelet/vhs@v0.10.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Record terminal demo
+        run: |
+          mkdir -p docs/assets
+          vhs scripts/demo.tape
+          test -s docs/assets/demo.gif
+          test "$(stat -c %s docs/assets/demo.gif)" -lt 2097152
+
+      - name: Upload GIF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nordic-platform-real-terminal-demo
+          path: docs/assets/demo.gif
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit generated GIF to this feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/assets/demo.gif
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: add real terminal demo GIF"
+            git push origin HEAD:demo/real-terminal-gif
+          fi

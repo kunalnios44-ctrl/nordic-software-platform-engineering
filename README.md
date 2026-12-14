@@ -236,3 +236,10 @@ The project's engineering standard is straightforward: describe only what source
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+## Real terminal demo
+
+![Terminal recording of the API health check, authenticated policy evaluation, and race-enabled Go tests](docs/assets/demo.gif)
+
+The recording is generated from this repository's source by the dedicated GitHub Actions workflow. That workflow runs `go test -race ./...`, `go vet ./...`, and `go build ./...` before starting the API and recording live HTTP responses. The currently implemented API routes are `/healthz` and `/v1/policies/evaluate`. A separate readiness endpoint and request-size enforcement are not claimed as implemented.
+
