@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/kunalnios44-ctrl/nordic-software-platform-engineering/internal/auth"
@@ -27,6 +28,7 @@ func TestNewRouter(t *testing.T) {
 		method     string
 		path       string
 		token      string
+		body       string
 		wantStatus int
 	}{
 		{
@@ -46,6 +48,7 @@ func TestNewRouter(t *testing.T) {
 			method:     http.MethodPost,
 			path:       "/v1/policies/evaluate",
 			token:      "test-token",
+			body:       `{"actor":"test-user","action":"read","resource":"platform"}`,
 			wantStatus: http.StatusOK,
 		},
 		{
@@ -61,7 +64,10 @@ func TestNewRouter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			request := httptest.NewRequest(tt.method, tt.path, nil)
+			request := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			if tt.body != "" {
+				request.Header.Set("Content-Type", "application/json")
+			}
 			if tt.token != "" {
 				request.Header.Set("Authorization", "Bearer "+tt.token)
 			}
