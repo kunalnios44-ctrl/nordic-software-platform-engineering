@@ -7,11 +7,11 @@
 
 ## Context
 
-The repository is an early-stage Go application and platform-engineering work sample. Its current GitHub Actions configuration contains one workflow at `.github/workflows/ci.yml`.
+The repository is an early-stage Go application and platform-engineering work sample. Its active GitHub Actions workflow is `.github/workflows/pipeline.yml`.
 
-The workflow runs for pushes and pull requests targeting `main`. It downloads the repository archive for the triggering commit, configures Go using the version declared in `go.mod`, verifies downloaded module checksums with `go mod verify`, and runs `go build ./...` and `go test ./...` when Go source files are present.
+The pipeline runs for pushes and pull requests targeting `main`, and supports manual dispatch. Its `verify` job checks Go formatting, shell-script syntax, module integrity (`go mod verify`), `go vet ./...`, race-enabled tests (`go test -race ./...`), and `go build ./...`. A separate `security-and-adr` job verifies module checksums and sequential ADR numbering plus required sections. The `container-build` job builds the application Docker image and a Terraform validation image, then runs Terraform validation in that container.
 
-The current workflow does not run formatting checks, `go vet`, race-enabled tests, static analysis, dependency vulnerability scanning, container builds, deployment, or release publication. There is no separate CD workflow in the inspected workflow directory. The README also states that the repository does not yet contain a runnable service entry point or production deployment.
+The current pipeline does not perform a dedicated dependency vulnerability scan, deploy an application, or publish a release. There is no separate CD workflow in the inspected workflow directory. The README also states that the repository does not yet contain a runnable service entry point or production deployment.
 
 The CI/CD design must therefore improve verification incrementally without claiming that deployment or production delivery already exists.
 
@@ -25,19 +25,20 @@ The CI workflow is the required quality gate for source changes.
 
 The current baseline checks are:
 
-1. Retrieve the source revision associated with the workflow event.
+1. Check out the source revision associated with the workflow event.
 2. Configure the Go toolchain from `go.mod`.
-3. Verify Go module integrity with `go mod verify`.
-4. Compile all Go packages with `go build ./...`.
-5. Execute Go tests with `go test ./...`.
+3. Check Go formatting and shell-script syntax.
+4. Verify Go module integrity with `go mod verify`.
+5. Run `go vet ./...`.
+6. Execute race-enabled tests with `go test -race ./...`.
+7. Compile all Go packages with `go build ./...`.
+8. Validate ADR numbering and required sections.
+9. Build the application and Terraform-validation container images, then execute the Terraform validation container.
 
-The next quality improvements should be added as explicit, independently understandable checks when the repository's code and workflow environment support them:
+The remaining quality improvements should be added as explicit, independently understandable checks when the repository's code and workflow environment support them:
 
-- Formatting verification using `gofmt`.
-- Static checks using `go vet ./...`.
-- Race-enabled tests using `go test -race ./...` on supported runners.
-- Dependency and vulnerability review using a maintained scanner.
-- Workflow and configuration validation appropriate to the files introduced.
+- Dependency vulnerability scanning using a maintained scanner.
+- Additional workflow and configuration validation appropriate to newly introduced files.
 
 A check must not be documented as active until it is present in the workflow and its execution has been observed. If a check is unsupported by the current runner or toolchain, the limitation must be documented rather than hidden behind a successful placeholder step.
 
@@ -76,7 +77,7 @@ Until these prerequisites are implemented, no automated production deployment, r
 - Avoid downloading or executing unverified scripts as part of the verification path.
 - Keep CI focused on validation; do not add deployment side effects to pull-request verification.
 
-The current workflow's repository archive download and its actual permission requirements should be reviewed as part of a future workflow-hardening change. This ADR does not assert that all of the above hardening controls are already present.
+The active workflow uses `actions/checkout` and `actions/setup-go`; its action-version pinning and update policy should be reviewed as a workflow-hardening task. This ADR does not assert that all recommended hardening controls are already present.
 
 ## Alternatives considered
 
@@ -105,16 +106,18 @@ The current workflow's repository archive download and its actual permission req
 
 | Capability | Status | Evidence or boundary |
 |---|---|---|
-| GitHub Actions CI | Implemented | `.github/workflows/ci.yml` |
-| Push and pull-request triggers for `main` | Implemented | Workflow trigger configuration |
+| GitHub Actions CI | Implemented | `.github/workflows/pipeline.yml` |
+| Push, pull-request, and manual triggers | Implemented | Pipeline trigger configuration |
 | Go toolchain from `go.mod` | Implemented | Setup Go step |
-| Module verification | Implemented | `go mod verify` |
-| Go build and unit tests | Implemented | `go build ./...` and `go test ./...` |
-| Formatting and `go vet` gates | Not implemented in current workflow | Proposed quality improvements |
-| Race-enabled test gate | Not implemented in current workflow | Proposed quality improvement |
-| Dependency vulnerability scanning | Not implemented in current workflow | Future security-quality gate |
+| Go formatting and shell syntax checks | Implemented | `gofmt` and `sh -n` steps |
+| Module verification and `go vet` | Implemented | `go mod verify` and `go vet ./...` |
+| Race-enabled tests and Go build | Implemented | `go test -race ./...` and `go build ./...` |
+| ADR sequence and required-section validation | Implemented | `security-and-adr` job |
+| Application and Terraform-validation image builds | Implemented | `container-build` job |
+| Terraform validation execution | Implemented | Terraform validation container run |
+| Dedicated dependency vulnerability scanning | Not implemented | Future security-quality gate |
 | Separate CD workflow | Not implemented | Requires a deployable artifact and target |
-| Automated production deployment | Not implemented | No verified runnable service or production target |
+| Automated production deployment | Not implemented | No verified production target or deployment run |
 
 ## Verification and evidence rules
 
