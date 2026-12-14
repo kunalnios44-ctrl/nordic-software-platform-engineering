@@ -14,28 +14,41 @@ concurrency:
   group: nordic-platform-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Download source through the GitHub REST archive endpoint; Git checkout
+# cannot fetch this repository's 64-character Git object IDs.
 jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            | tar -xz --strip-components=1
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       - name: Check Go formatting
         shell: bash
         run: |
-          files="$(gofmt -l $(git ls-files '*.go'))"
-          if [[ -n "$files" ]]; then
-            echo "Go files need gofmt:"
-            echo "$files"
-            exit 1
+          mapfile -t files < <(find . -type f -name '*.go' -not -path './.git/*' | sort)
+          if [[ ${#files[@]} -gt 0 ]]; then
+            unformatted="$(gofmt -l "${files[@]}")"
+            if [[ -n "$unformatted" ]]; then
+              echo "Go files need gofmt:"
+              echo "$unformatted"
+              exit 1
+            fi
           fi
 
       - name: Verify Go modules
@@ -54,14 +67,22 @@ jobs:
     name: Security & ADR Integrity
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            | tar -xz --strip-components=1
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       - name: Verify dependency checksums
         run: go mod verify
@@ -75,7 +96,6 @@ jobs:
             echo "No numbered ADR files found."
             exit 1
           fi
-
           expected=1
           for file in "${files[@]}"; do
             name="$(basename "$file")"
@@ -97,8 +117,16 @@ jobs:
     runs-on: ubuntu-latest
     needs: [verify, security-and-adr]
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" \
+            | tar -xz --strip-components=1
 
       - name: Build application container
         run: docker build --pull --tag nordic-platform-api:${{ github.sha }} .
