@@ -1,0 +1,128 @@
+openapi: 3.1.0
+info:
+  title: Nordic Software & Platform Engineering API
+  version: 1.0.0
+  description: |
+    HTTP contract for the platform health and policy-evaluation endpoints.
+    Policy evaluation uses ordered rules and defaults to deny when no rule matches.
+servers:
+  - url: /
+    description: Relative to the service host
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      summary: Check service health
+      responses:
+        '200':
+          description: Service is responding.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                version: dev
+  /v1/policies/evaluate:
+    post:
+      operationId: evaluatePolicy
+      summary: Evaluate an actor's requested action on a resource
+      description: |
+        Evaluates the request against configured policy rules in order.
+        The first matching rule determines the decision; no match results in deny.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyEvaluationRequest'
+            example:
+              actor: service-account
+              action: read
+              resource: customer-record
+      responses:
+        '200':
+          description: Policy decision was evaluated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyEvaluationResponse'
+        '400':
+          description: Invalid JSON or invalid identifier.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid bearer token.
+        '403':
+          description: Authenticated principal does not have an allowed role.
+        '405':
+          description: HTTP method is not allowed.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - version
+      properties:
+        status:
+          type: string
+          const: ok
+        version:
+          type: string
+    PolicyEvaluationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - actor
+        - action
+        - resource
+      properties:
+        actor:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Identifier containing letters, digits, hyphens, underscores, or periods.
+        action:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Identifier containing letters, digits, hyphens, underscores, or periods.
+        resource:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: Identifier containing letters, digits, hyphens, underscores, or periods.
+    PolicyEvaluationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - allowed
+        - matched_id
+        - reason
+        - request_id
+      properties:
+        allowed:
+          type: boolean
+        matched_id:
+          type: string
+          description: ID of the first matching rule; empty when no rule matches.
+        reason:
+          type: string
+        request_id:
+          type: string
+          description: Request ID assigned by middleware or accepted from X-Request-ID.
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
