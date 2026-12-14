@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/policy.schema.json",
+  "title": "Policy Rule",
+  "description": "A single ordered policy rule evaluated by the platform policy engine. The first matching rule determines the decision; unmatched requests are denied.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "action",
+    "resource",
+    "effect"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable, non-empty identifier for the rule."
+    },
+    "subject": {
+      "type": "string",
+      "description": "Actor identifier to match, or '*' to match any actor. Matching is case-insensitive."
+    },
+    "action": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Action identifier to match, or '*' to match any action."
+    },
+    "resource": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Resource identifier to match, or '*' to match any resource."
+    },
+    "effect": {
+      "type": "string",
+      "enum": [
+        "allow",
+        "deny"
+      ],
+      "description": "Decision returned when this rule is the first matching rule."
+    }
+  }
+}
