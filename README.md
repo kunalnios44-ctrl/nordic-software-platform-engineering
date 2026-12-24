@@ -4,7 +4,7 @@
 
 [![CI pipeline](https://github.com/kunalnios44-ctrl/nordic-software-platform-engineering/actions/workflows/pipeline.yml/badge.svg?branch=main)](https://github.com/kunalnios44-ctrl/nordic-software-platform-engineering/actions/workflows/pipeline.yml)
 [![Go version](https://img.shields.io/badge/Go-1.23-00ADD8?logo=go&logoColor=white)](https://go.dev/)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > The Actions badge is live and reflects GitHub's current workflow status for `main`. A workflow definition or badge is not proof that every commit passed; inspect the linked run for the exact commit and jobs.
 
@@ -235,4 +235,4 @@ The project's engineering standard is straightforward: describe only what source
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE).
+Licensed under the [MIT License](LICENSE).
