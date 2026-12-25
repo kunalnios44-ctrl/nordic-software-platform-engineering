@@ -157,7 +157,9 @@ func TestRequestIDMiddlewareFailsClosedWhenGenerationFails(t *testing.T) {
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d", recorder.Code)
 	}
-	if called { t.Fatal("downstream handler must not run") }
+	if called {
+		t.Fatal("downstream handler must not run")
+	}
 	if got := recorder.Header().Get("X-Request-ID"); got != "" {
 		t.Errorf("request ID header = %q", got)
 	}
