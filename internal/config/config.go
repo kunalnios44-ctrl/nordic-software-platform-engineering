@@ -72,10 +72,18 @@ func (c Config) Validate() error {
 		return fmt.Errorf("invalid HTTP_ADDR: %w", err)
 	}
 
-	if c.ReadTimeout <= 0 { return fmt.Errorf("HTTP_READ_TIMEOUT must be positive") }
-	if c.WriteTimeout <= 0 { return fmt.Errorf("HTTP_WRITE_TIMEOUT must be positive") }
-	if c.ShutdownTimeout <= 0 { return fmt.Errorf("SHUTDOWN_TIMEOUT must be positive") }
-	if c.ScanInterval <= 0 { return fmt.Errorf("SECURITY_SCAN_INTERVAL must be positive") }
+	if c.ReadTimeout <= 0 {
+		return fmt.Errorf("HTTP_READ_TIMEOUT must be positive")
+	}
+	if c.WriteTimeout <= 0 {
+		return fmt.Errorf("HTTP_WRITE_TIMEOUT must be positive")
+	}
+	if c.ShutdownTimeout <= 0 {
+		return fmt.Errorf("SHUTDOWN_TIMEOUT must be positive")
+	}
+	if c.ScanInterval <= 0 {
+		return fmt.Errorf("SECURITY_SCAN_INTERVAL must be positive")
+	}
 
 	if c.Environment == "production" && len(c.AuthToken) < 16 {
 		return fmt.Errorf("PLATFORM_AUTH_TOKEN must be at least 16 characters in production")

@@ -57,7 +57,9 @@ func main() {
 	defer stop()
 
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
-	if err != nil { log.Fatalf("listen HTTP server: %v", err) }
+	if err != nil {
+		log.Fatalf("listen HTTP server: %v", err)
+	}
 	serverErrors := make(chan error, 1)
 	readiness.SetReady()
 	go func() {

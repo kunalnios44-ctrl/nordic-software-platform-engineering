@@ -68,8 +68,12 @@ func TestEvaluatePolicyUsesAuthenticatedPrincipal(t *testing.T) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var response evaluateResponse
-	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil { t.Fatalf("decode response: %v", err) }
-	if !response.Allowed || response.MatchedID != "trusted-principal-rule" { t.Fatalf("decision = %+v; want authenticated principal rule", response) }
+	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !response.Allowed || response.MatchedID != "trusted-principal-rule" {
+		t.Fatalf("decision = %+v; want authenticated principal rule", response)
+	}
 }
 
 func TestEvaluatePolicyRejectsMissingPrincipal(t *testing.T) {

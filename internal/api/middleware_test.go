@@ -134,9 +134,15 @@ func TestRequestIDMiddlewareReplacesInvalidClientIDs(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, "/", nil)
 			request.Header.Set("X-Request-ID", incomingID)
 			requestIDMiddleware(next, func() (string, error) { return "0123456789abcdef", nil }).ServeHTTP(recorder, request)
-			if got := recorder.Header().Get("X-Request-ID"); got != "0123456789abcdef" { t.Errorf("response request ID = %q", got) }
-			if contextID != "0123456789abcdef" { t.Errorf("context request ID = %q", contextID) }
-			if recorder.Code != http.StatusNoContent { t.Errorf("status = %d", recorder.Code) }
+			if got := recorder.Header().Get("X-Request-ID"); got != "0123456789abcdef" {
+				t.Errorf("response request ID = %q", got)
+			}
+			if contextID != "0123456789abcdef" {
+				t.Errorf("context request ID = %q", contextID)
+			}
+			if recorder.Code != http.StatusNoContent {
+				t.Errorf("status = %d", recorder.Code)
+			}
 		})
 	}
 }
@@ -148,7 +154,11 @@ func TestRequestIDMiddlewareFailsClosedWhenGenerationFails(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	requestIDMiddleware(next, func() (string, error) { return "", errors.New("random source unavailable") }).ServeHTTP(recorder, request)
-	if recorder.Code != http.StatusInternalServerError { t.Fatalf("status = %d", recorder.Code) }
+	if recorder.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d", recorder.Code)
+	}
 	if called { t.Fatal("downstream handler must not run") }
-	if got := recorder.Header().Get("X-Request-ID"); got != "" { t.Errorf("request ID header = %q", got) }
+	if got := recorder.Header().Get("X-Request-ID"); got != "" {
+		t.Errorf("request ID header = %q", got)
+	}
 }

@@ -115,11 +115,17 @@ func TestLoadRejectsNonPositiveDurationValues(t *testing.T) {
 		for _, value := range []string{"0s", "-1s"} {
 			t.Run(variable+"/"+value, func(t *testing.T) {
 				setValidTestEnvironment(t)
-				for _, key := range variables { t.Setenv(key, "") }
+				for _, key := range variables {
+					t.Setenv(key, "")
+				}
 				t.Setenv(variable, value)
 				_, err := Load("test-service")
-				if err == nil { t.Fatalf("Load() accepted %s=%s", variable, value) }
-				if !strings.Contains(err.Error(), variable) { t.Fatalf("error %q does not identify %s", err, variable) }
+				if err == nil {
+					t.Fatalf("Load() accepted %s=%s", variable, value)
+				}
+				if !strings.Contains(err.Error(), variable) {
+					t.Fatalf("error %q does not identify %s", err, variable)
+				}
 			})
 		}
 	}
