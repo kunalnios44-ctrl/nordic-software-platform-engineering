@@ -48,7 +48,7 @@ func TestNewRouter(t *testing.T) {
 			method:     http.MethodPost,
 			path:       "/v1/policies/evaluate",
 			token:      "test-token",
-			body:       `{"actor":"test-user","action":"read","resource":"platform"}`,
+			body:       `{"action":"read","resource":"platform"}`,
 			wantStatus: http.StatusOK,
 		},
 		{
