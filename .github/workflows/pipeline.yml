@@ -20,8 +20,6 @@ concurrency:
   # Keep queued verification runs instead of cancelling an active run on every push.
   cancel-in-progress: false
 
-# Download source through the GitHub REST archive endpoint; Git checkout
-# cannot fetch this repository's 64-character Git object IDs.
 jobs:
   verify:
     name: Verify
@@ -104,44 +102,7 @@ jobs:
             fi
             grep -q '^## Context$' "$file"
             grep -q '^## Decision$' "$file"
-            grep -q '^## Consequences            expected=$((expected + 1))
-          done
-          echo "Validated ${#files[@]} sequential ADR files."
-
-  container-build:
-    name: Container Build
-    runs-on: ubuntu-latest
-    needs: [verify, security-and-adr]    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Build application container
-        run: docker build --pull --tag nordic-platform-api:${{ github.sha }} .
-
-      - name: Build Terraform validation container
-        run: docker build --pull --file infrastructure/docker/Dockerfile --tag nordic-platform-terraform-validation:${{ github.sha }} .
-
-      - name: Validate Terraform modules and environments
-        run: docker run --rm nordic-platform-terraform-validation:${{ github.sha }} "$file"
-            grep -q '^## Proof            expected=$((expected + 1))
-          done
-          echo "Validated ${#files[@]} sequential ADR files."
-
-  container-build:
-    name: Container Build
-    runs-on: ubuntu-latest
-    needs: [verify, security-and-adr]    steps:
-      - name: Check out source
-        uses: actions/checkout@v7
-
-      - name: Build application container
-        run: docker build --pull --tag nordic-platform-api:${{ github.sha }} .
-
-      - name: Build Terraform validation container
-        run: docker build --pull --file infrastructure/docker/Dockerfile --tag nordic-platform-terraform-validation:${{ github.sha }} .
-
-      - name: Validate Terraform modules and environments
-        run: docker run --rm nordic-platform-terraform-validation:${{ github.sha }} "$file"
+            grep -q '^## Consequences$' "$file"
             expected=$((expected + 1))
           done
           echo "Validated ${#files[@]} sequential ADR files."
@@ -149,7 +110,8 @@ jobs:
   container-build:
     name: Container Build
     runs-on: ubuntu-latest
-    needs: [verify, security-and-adr]    steps:
+    needs: [verify, security-and-adr]
+    steps:
       - name: Check out source
         uses: actions/checkout@v7
 
