@@ -61,7 +61,8 @@ flowchart TB
 
 | Method | Route | Behavior |
 |---|---|---|
-| `GET` | `/healthz` | Unauthenticated process health response |
+| `GET` | `/healthz` | Unauthenticated liveness response |
+| `GET` | `/readyz` | Unauthenticated traffic-readiness response |
 | `POST` | `/v1/policies/evaluate` | Requires bearer authentication and the `platform-admin` role |
 
 The policy evaluator currently receives an empty rule set from API startup. The endpoint is therefore an implemented evaluation path, but it does **not** demonstrate a configured production policy catalogue or allow decision.
@@ -118,7 +119,6 @@ curl --fail-with-body \
   -H "Authorization: Bearer $PLATFORM_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "actor": "platform-api",
     "action": "read",
     "resource": "example-resource"
   }'
@@ -126,7 +126,7 @@ curl --fail-with-body \
 
 The health route should return HTTP 200 when the API is running. The policy request is expected to return a deny decision while the API is wired to an empty rule set. That is the current default-deny behavior, not a successful authorization example.
 
-The API currently accepts the `actor` field from the request body. Binding that value to the authenticated principal is proposed in [ADR-0006](docs/adr/0006-bind-policy-actor-to-authenticated-principal.md), not yet implemented.
+The API derives the policy actor from the authenticated principal; clients send only `action` and `resource`. The handler enforces a 16 KiB body limit, rejects unknown fields, and requires exactly one JSON value.
 
 ### Run tests and static checks
 
@@ -180,7 +180,7 @@ Implemented in the current source/configuration:
 - **Default deny:** the policy evaluator denies requests when no rule matches; the API currently starts with no configured rules.
 - **Constant-time token comparison:** bearer token equality is checked with Go's constant-time comparison.
 - **Role authorization:** the policy route is protected by authentication and the configured `platform-admin` role.
-- **Input identifier checks:** actor, action, and resource identifiers are validated by the current handler.
+- **Input validation:** authenticated actor, action, and resource identifiers are validated; JSON bodies are bounded and strictly decoded.
 - **Bounded HTTP lifecycle:** read/header/write/idle timeouts and signal-aware graceful shutdown are configured in the API process.
 - **Container runtime hardening:** the API Dockerfile uses a Distroless non-root runtime; the Kubernetes Deployment also specifies non-root execution, RuntimeDefault seccomp, dropped capabilities, and a read-only root filesystem.
 - **Security worker checks:** OPA strict policy validation and Trivy HIGH/CRITICAL image scanning are implemented as worker commands.
@@ -190,7 +190,7 @@ These controls are not a claim of complete production security. In particular, t
 
 ## 5. Architecture Decision Records
 
-The repository currently contains 12 sequential ADRs. Status below is copied from each ADR's own status field; **Accepted** records a decision, while **Proposed** records a decision awaiting implementation/acceptance.
+The repository contains 12 sequential ADRs. ADRs 0001–0011 are Accepted and reflect decisions implemented in the current source; ADR-0012 remains Proposed because release-level image supply-chain controls are incomplete.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -199,12 +199,12 @@ The repository currently contains 12 sequential ADRs. Status below is copied fro
 | [0003](docs/adr/0003-security-model.md) | Security model | Accepted |
 | [0004](docs/adr/0004-ci-cd-design.md) | Continuous integration and delivery design | Accepted |
 | [0005](docs/adr/0005-architecture-style.md) | Architecture style | Accepted |
-| [0006](docs/adr/0006-bind-policy-actor-to-authenticated-principal.md) | Bind policy actor to authenticated principal | Proposed |
-| [0007](docs/adr/0007-bounded-strict-json-request-parsing.md) | Bounded and strict JSON request parsing | Proposed |
-| [0008](docs/adr/0008-validate-request-id-and-fail-safe-generation.md) | Validate request IDs and fail safely on generation errors | Proposed |
-| [0009](docs/adr/0009-reject-malformed-duration-configuration.md) | Reject malformed duration configuration | Proposed |
+| [0006](docs/adr/0006-bind-policy-actor-to-authenticated-principal.md) | Bind policy actor to authenticated principal | Accepted |
+| [0007](docs/adr/0007-bounded-strict-json-request-parsing.md) | Bounded and strict JSON request parsing | Accepted |
+| [0008](docs/adr/0008-validate-request-id-and-fail-safe-generation.md) | Validate request IDs and fail safely on generation errors | Accepted |
+| [0009](docs/adr/0009-reject-malformed-duration-configuration.md) | Reject malformed duration configuration | Accepted |
 | [0010](docs/adr/0010-bounded-http-server-lifecycle.md) | Bound HTTP server lifecycle and graceful shutdown | Accepted |
-| [0011](docs/adr/0011-separate-api-liveness-from-readiness.md) | Separate API liveness from readiness | Proposed |
+| [0011](docs/adr/0011-separate-api-liveness-from-readiness.md) | Separate API liveness from readiness | Accepted |
 | [0012](docs/adr/0012-standardize-container-image-build-and-runtime-security.md) | Standardize container image build and runtime security | Proposed |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the current-state architecture, request flow, and known implementation gaps.
@@ -228,7 +228,7 @@ This is an **engineering portfolio reference**, not a deployed commercial servic
 - The API's policy evaluator currently has no rules configured and therefore denies requests by default.
 - ADRs marked Proposed describe intended changes, not completed implementation.
 - The root Dockerfile builds the API image only. The security worker requires OPA and Trivy in its execution environment.
-- The current API exposes `/healthz`; separate readiness behavior remains proposed.
+- The API exposes `/healthz` liveness and `/readyz` readiness; neither proves a live production deployment.
 - No production database, durable audit store, message broker, or external identity provider is established by the current request path.
 
 The project's engineering standard is straightforward: describe only what source, tests, configuration, and recorded CI evidence can support; update the documentation when implementation changes.

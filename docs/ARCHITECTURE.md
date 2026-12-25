@@ -112,7 +112,8 @@ The currently registered API routes are:
 
 | Method and path | Current behavior |
 |---|---|
-| `GET /healthz` | Unauthenticated process health response with status and build version |
+| `GET /healthz` | Unauthenticated liveness response with status and build version |
+| `GET /readyz` | Unauthenticated readiness response based on atomic process state |
 | `POST /v1/policies/evaluate` | Bearer-authenticated and role-protected policy evaluation |
 
 The policy request path is:
@@ -146,18 +147,18 @@ sequenceDiagram
 - Request correlation IDs are added by API middleware.
 - Policy evaluation defaults to deny when no rule matches.
 - Decisions are sent to the audit logger.
+- The policy actor is derived from the authenticated principal, not client-supplied JSON. [ADR-0006](adr/0006-bind-policy-actor-to-authenticated-principal.md).
+- The policy handler enforces a 16 KiB body limit, rejects unknown fields, and requires exactly one JSON value. [ADR-0007](adr/0007-bounded-strict-json-request-parsing.md).
+- `/healthz` reports liveness; `/readyz` reports readiness and is cleared before graceful shutdown. [ADR-0011](adr/0011-separate-api-liveness-from-readiness.md).
 - Configuration is validated before the process starts.
 - API server timeouts and bounded shutdown are configured.
 
 ### Known implementation gaps
 
-These are deliberately visible because the architecture document must not turn proposed work into a completed security claim:
+These are the remaining limitations in the inspected implementation:
 
-1. The policy HTTP handler currently accepts an `actor` value from the JSON body. [ADR-0006](adr/0006-bind-policy-actor-to-authenticated-principal.md) proposes deriving the actor from the authenticated principal; that change is not implemented in the inspected handler.
-2. The handler currently uses a basic JSON decoder. [ADR-0007](adr/0007-bounded-strict-json-request-parsing.md) proposes a bounded, strict, single-document request contract; do not assume that contract is already enforced.
-3. The API currently exposes `/healthz` only. [ADR-0011](adr/0011-separate-api-liveness-from-readiness.md) proposes a separate readiness endpoint and lifecycle-aware readiness state.
-4. The current API process constructs the evaluator with no rules. A real policy loading and lifecycle design remains future implementation work.
-5. The current authenticator represents a configured service principal behind a shared bearer token. It is not an end-user identity provider and does not provide token expiry, rotation, or per-user identity by itself.
+1. The current API process constructs the evaluator with no rules. A real policy loading and lifecycle design remains future implementation work.
+2. The current authenticator represents a configured service principal behind a shared bearer token. It is not an end-user identity provider and does not provide token expiry, rotation, or per-user identity by itself.
 
 ## 6. Configuration and secrets
 
@@ -252,9 +253,9 @@ Directories or future configuration for data-related work must not be treated as
 | Policy evaluation and default deny | Implemented | `internal/policy`; API currently supplies an empty rule set |
 | Audit logging | Implemented | `internal/audit` and evaluator integration |
 | Bounded HTTP lifecycle | Implemented in API entrypoint | Dedicated lifecycle tests remain outstanding per ADR-0010 |
-| Authenticated-principal actor binding | Proposed | ADR-0006; handler still accepts body actor |
-| Bounded strict JSON parsing | Proposed | ADR-0007; handler currently uses basic decoder |
-| Separate readiness endpoint | Proposed | ADR-0011; current API has `/healthz` only |
+| Authenticated-principal actor binding | Implemented | ADR-0006; handler reads principal from request context |
+| Bounded strict JSON parsing | Implemented | ADR-0007; 16 KiB limit, unknown-field rejection, single JSON value |
+| Separate readiness endpoint | Implemented | ADR-0011; `/readyz` uses atomic readiness state |
 | Hardened image release controls | Partially implemented / follow-up required | Non-root Distroless API image exists; digest pinning and supply-chain evidence remain |
 | Kubernetes deployment manifests | Present in repository | No live-cluster deployment claim |
 | Durable persistence or message broker | Not established | No such runtime component is established by the inspected request path |
