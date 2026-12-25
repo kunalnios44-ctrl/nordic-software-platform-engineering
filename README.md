@@ -31,7 +31,7 @@ The project favors reviewable implementation and recorded evidence over claims b
 | Audit | Structured decision logging |
 | Security worker | OPA strict policy check and Trivy HIGH/CRITICAL image scan |
 | Container | Multi-stage API image with Distroless non-root runtime |
-| Kubernetes | Deployment and Service manifests plus development/production overlays |
+| Kubernetes | Deployment and internal ClusterIP Service, Kustomize base, and development/production overlays |
 | Delivery | CI verification and container/Terraform validation builds; no application deployment or release publishing |
 
 ## 2. Architecture
@@ -173,7 +173,22 @@ All values below are read by `internal/config` or the security worker:
 
 Never commit real tokens or other secrets. The local token above is generated for development only; use an appropriate secret-management mechanism in deployed environments.
 
-## 4. Security and engineering controls
+## 4. Kubernetes deployment model
+
+Kubernetes configuration is organized as a shared Kustomize base with environment-specific overlays.
+
+- **Base:** An `apps/v1 Deployment` for `platform-api` and an internal `ClusterIP Service` on TCP port `8080`.
+- **Rollout:** RollingUpdate with `maxSurge: 1`, `maxUnavailable: 0`, and a revision history limit of five.
+- **Development overlay:** Namespace `platform-development`, one replica, and `APP_ENV=development`.
+- **Production overlay:** Namespace `platform-production`, three replicas, production image tag `0.1.0`, and `APP_ENV=production`.
+- **Health checks:** Startup and liveness use `/healthz`; readiness uses `/readyz`.
+- **Resources:** Base requests are 100m CPU/128Mi memory and limits are 500m CPU/256Mi memory. Production overrides these to 500m CPU/256Mi memory requests and 1 CPU/512Mi memory limits.
+- **Pod/container security:** Non-root UID/GID 65532, RuntimeDefault seccomp, no service-account token automount, no privilege escalation, read-only root filesystem, and all Linux capabilities dropped.
+- **Production secret:** `PLATFORM_AUTH_TOKEN` is sourced from the `platform-api-auth` Secret key `token`.
+
+These are manifest-level settings, not evidence of a live cluster deployment. The manifests do not currently define HPA, PDB, Ingress, NetworkPolicy, or automated application deployment.
+
+## 5. Security and engineering controls
 
 Implemented in the current source/configuration:
 
@@ -188,9 +203,9 @@ Implemented in the current source/configuration:
 
 These controls are not a claim of complete production security. In particular, the API currently uses a shared configured service principal; token rotation, an end-user identity provider, a live policy-loading lifecycle, and a durable audit backend are not established by the current implementation.
 
-## 5. Architecture Decision Records
+## 6. Architecture Decision Records
 
-The repository contains 12 sequential ADRs. ADRs 0001–0011 are Accepted and reflect decisions implemented in the current source; ADR-0012 remains Proposed because release-level image supply-chain controls are incomplete.
+The repository contains 13 sequential ADRs. ADRs 0001–0011 are Accepted and document decisions reflected in the current implementation. ADR-0012 and ADR-0013 are Proposed; they record intended container supply-chain and Kubernetes deployment architecture decisions, not completed release or production deployment guarantees.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -206,10 +221,11 @@ The repository contains 12 sequential ADRs. ADRs 0001–0011 are Accepted and re
 | [0010](docs/adr/0010-bounded-http-server-lifecycle.md) | Bound HTTP server lifecycle and graceful shutdown | Accepted |
 | [0011](docs/adr/0011-separate-api-liveness-from-readiness.md) | Separate API liveness from readiness | Accepted |
 | [0012](docs/adr/0012-standardize-container-image-build-and-runtime-security.md) | Standardize container image build and runtime security | Proposed |
+| [0013](docs/adr/0013-kubernetes-deployment-architecture.md) | Kubernetes deployment architecture | Proposed |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the current-state architecture, request flow, and known implementation gaps.
 
-## 6. CI and live evidence
+## 7. CI and live evidence
 
 The GitHub Actions workflow is [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). It runs on pushes and pull requests targeting `main`, and supports manual dispatch.
 
@@ -218,7 +234,7 @@ The GitHub Actions workflow is [`.github/workflows/pipeline.yml`](.github/workfl
 
 The badge at the top updates from GitHub Actions. For engineering review, open a specific completed run and verify its commit SHA, trigger, and job results. Do not treat the badge alone as evidence for a particular commit.
 
-## 7. Honest project status and boundaries
+## 8. Honest project status and boundaries
 
 This is an **engineering portfolio reference**, not a deployed commercial service.
 
@@ -226,7 +242,7 @@ This is an **engineering portfolio reference**, not a deployed commercial servic
 - Kubernetes manifests and Terraform-related assets are repository artifacts; they do not prove that infrastructure has been provisioned.
 - The CI workflow verifies code and build artifacts; it does not deploy the application or publish a release.
 - The API's policy evaluator currently has no rules configured and therefore denies requests by default.
-- ADRs marked Proposed describe intended changes, not completed implementation.
+- ADRs marked Proposed describe intended decisions and constraints, not completed implementation.
 - The root Dockerfile builds the API image only. The security worker requires OPA and Trivy in its execution environment.
 - The API exposes `/healthz` liveness and `/readyz` readiness; neither proves a live production deployment.
 - No production database, durable audit store, message broker, or external identity provider is established by the current request path.
