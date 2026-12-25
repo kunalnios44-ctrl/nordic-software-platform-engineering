@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/kunalnios44-ctrl/nordic-software-platform-engineering/internal/auth"
@@ -51,7 +52,7 @@ func TestHealthAndReadiness(t *testing.T) {
 }
 
 func TestEvaluatePolicyUsesAuthenticatedPrincipal(t *testing.T) {
-	h := NewHandler(policy.NewEvaluator(nil, nil))
+	h := NewHandler(policy.NewEvaluator([]policy.Rule{{ID: "trusted-principal-rule", Subject: "trusted-service", Action: "read", Resource: "reports", Effect: policy.EffectAllow}}, nil))
 	body := `{"actor":"forged-actor","action":"read","resource":"reports"}`
 	req := withPrincipal(httptest.NewRequest(http.MethodPost, "/v1/policies/evaluate", strings.NewReader(body)), auth.Principal{ID: "trusted-service"})
 	rec := httptest.NewRecorder()
@@ -66,6 +67,9 @@ func TestEvaluatePolicyUsesAuthenticatedPrincipal(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	var response evaluateResponse
+	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil { t.Fatalf("decode response: %v", err) }
+	if !response.Allowed || response.MatchedID != "trusted-principal-rule" { t.Fatalf("decision = %+v; want authenticated principal rule", response) }
 }
 
 func TestEvaluatePolicyRejectsMissingPrincipal(t *testing.T) {
@@ -112,4 +116,22 @@ func TestEvaluatePolicyResponseIsJSON(t *testing.T) {
 	if payload.Allowed {
 		t.Fatal("empty policy set must default deny")
 	}
+}
+
+func TestReadinessStateIsSafeForConcurrentAccess(t *testing.T) {
+	state := NewReadiness()
+	var workers sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for j := 0; j < 1000; j++ {
+				state.SetReady()
+				_ = state.IsReady()
+				state.SetNotReady()
+				_ = state.IsReady()
+			}
+		}()
+	}
+	workers.Wait()
 }

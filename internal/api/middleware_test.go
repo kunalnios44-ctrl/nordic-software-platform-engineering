@@ -1,9 +1,12 @@
 package api
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/kunalnios44-ctrl/nordic-software-platform-engineering/internal/auth"
@@ -113,4 +116,39 @@ func TestAuthAndRoleMiddleware(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRequestIDMiddlewareReplacesInvalidClientIDs(t *testing.T) {
+	t.Parallel()
+	invalidIDs := []string{"contains spaces", "has/slash", "comma,value", "line\nbreak", "\x00control", "é", strings.Repeat("a", 65)}
+	for i, incomingID := range invalidIDs {
+		incomingID := incomingID
+		t.Run(fmt.Sprintf("invalid-%d", i), func(t *testing.T) {
+			t.Parallel()
+			var contextID string
+			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				contextID, _ = r.Context().Value(contextKey("request_id")).(string)
+				w.WriteHeader(http.StatusNoContent)
+			})
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, "/", nil)
+			request.Header.Set("X-Request-ID", incomingID)
+			requestIDMiddleware(next, func() (string, error) { return "0123456789abcdef", nil }).ServeHTTP(recorder, request)
+			if got := recorder.Header().Get("X-Request-ID"); got != "0123456789abcdef" { t.Errorf("response request ID = %q", got) }
+			if contextID != "0123456789abcdef" { t.Errorf("context request ID = %q", contextID) }
+			if recorder.Code != http.StatusNoContent { t.Errorf("status = %d", recorder.Code) }
+		})
+	}
+}
+
+func TestRequestIDMiddlewareFailsClosedWhenGenerationFails(t *testing.T) {
+	t.Parallel()
+	called := false
+	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true })
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	requestIDMiddleware(next, func() (string, error) { return "", errors.New("random source unavailable") }).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusInternalServerError { t.Fatalf("status = %d", recorder.Code) }
+	if called { t.Fatal("downstream handler must not run") }
+	if got := recorder.Header().Get("X-Request-ID"); got != "" { t.Errorf("request ID header = %q", got) }
 }

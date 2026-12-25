@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -55,11 +56,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	listener, err := net.Listen("tcp", cfg.HTTPAddr)
+	if err != nil { log.Fatalf("listen HTTP server: %v", err) }
 	serverErrors := make(chan error, 1)
 	readiness.SetReady()
 	go func() {
 		logger.Info("starting HTTP server", "address", cfg.HTTPAddr, "environment", cfg.Environment)
-		serverErrors <- server.ListenAndServe()
+		serverErrors <- server.Serve(listener)
 	}()
 
 	select {

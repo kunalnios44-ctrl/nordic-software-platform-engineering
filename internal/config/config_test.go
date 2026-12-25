@@ -108,3 +108,19 @@ func TestLoadParsesConfiguredDurations(t *testing.T) {
 		t.Errorf("ScanInterval = %s, want 5m", cfg.ScanInterval)
 	}
 }
+
+func TestLoadRejectsNonPositiveDurationValues(t *testing.T) {
+	variables := []string{"HTTP_READ_TIMEOUT", "HTTP_WRITE_TIMEOUT", "SHUTDOWN_TIMEOUT", "SECURITY_SCAN_INTERVAL"}
+	for _, variable := range variables {
+		for _, value := range []string{"0s", "-1s"} {
+			t.Run(variable+"/"+value, func(t *testing.T) {
+				setValidTestEnvironment(t)
+				for _, key := range variables { t.Setenv(key, "") }
+				t.Setenv(variable, value)
+				_, err := Load("test-service")
+				if err == nil { t.Fatalf("Load() accepted %s=%s", variable, value) }
+				if !strings.Contains(err.Error(), variable) { t.Fatalf("error %q does not identify %s", err, variable) }
+			})
+		}
+	}
+}

@@ -23,10 +23,31 @@ paths:
               example:
                 status: ok
                 version: dev
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Check whether the instance can receive traffic
+      responses:
+        '200':
+          description: Instance is initialized and ready.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+              example:
+                status: ready
+        '503':
+          description: Instance is initializing or draining.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+              example:
+                status: not_ready
   /v1/policies/evaluate:
     post:
       operationId: evaluatePolicy
-      summary: Evaluate an actor's requested action on a resource
+      summary: Evaluate the authenticated principal's action on a resource
       description: |
         Evaluates the request against configured policy rules in order.
         The first matching rule determines the decision; no match results in deny.
@@ -39,7 +60,6 @@ paths:
             schema:
               $ref: '#/components/schemas/PolicyEvaluationRequest'
             example:
-              actor: service-account
               action: read
               resource: customer-record
       responses:
@@ -55,6 +75,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: Request body exceeds the 16 KiB limit.
         '401':
           description: Missing or invalid bearer token.
         '403':
@@ -79,19 +101,22 @@ components:
           const: ok
         version:
           type: string
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
     PolicyEvaluationRequest:
       type: object
       additionalProperties: false
       required:
-        - actor
         - action
         - resource
       properties:
-        actor:
-          type: string
-          minLength: 1
-          maxLength: 128
-          description: Identifier containing letters, digits, hyphens, underscores, or periods.
         action:
           type: string
           minLength: 1
