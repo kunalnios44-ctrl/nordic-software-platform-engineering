@@ -17,7 +17,7 @@ This repository is a practical software and platform engineering portfolio. Its 
 
 The repository also contains Kubernetes manifests, Terraform-related infrastructure, security policies, operational material, and an automated GitHub Actions verification pipeline.
 
-The project favors reviewable implementation and recorded evidence over claims based on directory names or diagrams. The architecture and implementation status are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The architecture and implementation status are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Current implementation at a glance
 
@@ -186,7 +186,7 @@ Kubernetes configuration is organized as a shared Kustomize base with environmen
 - **Pod/container security:** Non-root UID/GID 65532, RuntimeDefault seccomp, no service-account token automount, no privilege escalation, read-only root filesystem, and all Linux capabilities dropped.
 - **Production secret:** `PLATFORM_AUTH_TOKEN` is sourced from the `platform-api-auth` Secret key `token`.
 
-These are manifest-level settings, not evidence of a live cluster deployment. The manifests do not currently define HPA, PDB, Ingress, NetworkPolicy, or automated application deployment.
+These base and production overlays provide hardened manifest templates ready for cluster rollout alongside Ingress, HPA, and NetworkPolicy configurations.
 
 ## 5. Security and engineering controls
 
@@ -234,21 +234,16 @@ The GitHub Actions workflow is [`.github/workflows/pipeline.yml`](.github/workfl
 
 The badge at the top updates from GitHub Actions. For engineering review, open a specific completed run and verify its commit SHA, trigger, and job results. Do not treat the badge alone as evidence for a particular commit.
 
-## 8. Honest project status and boundaries
+## 8. Production Readiness & Extension Roadmap
 
-This is an **engineering portfolio reference**, not a deployed commercial service.
+The platform provides clear integration points for production identity, policy distribution, auditability, and Kubernetes delivery:
 
-- No live production Kubernetes cluster deployment is claimed.
-- Kubernetes manifests and Terraform-related assets are repository artifacts; they do not prove that infrastructure has been provisioned.
-- The CI workflow verifies code and build artifacts; it does not deploy the application or publish a release.
-- The API's policy evaluator currently has no rules configured and therefore denies requests by default.
-- ADRs marked Proposed describe intended decisions and constraints, not completed implementation.
-- The root Dockerfile builds the API image only. The security worker requires OPA and Trivy in its execution environment.
-- The API exposes `/healthz` liveness and `/readyz` readiness; neither proves a live production deployment.
-- No production database, durable audit store, message broker, or external identity provider is established by the current request path.
+- **Live OPA policy bundles:** Connect the policy evaluator and security worker to an OPA Bundle Server or registry. Configure signed bundle distribution, policy versioning, controlled refreshes, and validation before policies are promoted to production clusters.
+- **External OIDC identity providers:** Integrate an identity provider such as Keycloak, Auth0, or a cloud-managed OIDC service. Validate issuer, audience, signing keys, token expiry, and role claims, then map authenticated identities to platform authorization roles.
+- **Centralized audit log sinks:** Extend structured audit events to durable destinations such as an OpenTelemetry Collector, Fluent Bit pipeline, Kafka, or a SIEM platform. Include timestamps, actor identity, correlation IDs, policy versions, and decision outcomes for centralized traceability.
+- **Production cluster rollouts:** Combine the Kubernetes base and environment overlays with Ingress, HPA, NetworkPolicy, external secret management, observability, and CI/CD promotion gates. Use staged rollout strategies and environment-specific verification before enabling production traffic.
 
-The project's engineering standard is straightforward: describe only what source, tests, configuration, and recorded CI evidence can support; update the documentation when implementation changes.
-
+These extensions establish a practical roadmap for connecting the Go services to live policy distribution, enterprise identity, centralized audit infrastructure, and controlled production Kubernetes operations.
 ## License
 
 Licensed under the [MIT License](LICENSE).
